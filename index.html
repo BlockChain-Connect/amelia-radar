@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REACT RADAR · Amelia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Syne:wght@400;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --p: #ff2060;
+      --p2: #ff7aaa;
+      --bg: #060608;
+      --cb: #0d0d10;
+      --br: #1a1a20;
+      --txt: #e0e0e8;
+      --muted: #444;
+      --mono: 'Space Mono', monospace;
+      --display: 'Syne', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--txt);
+      font-family: var(--display);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── BG effects ── */
+    .bg-glow1 {
+      position: fixed; top: -200px; left: -200px;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(255,32,96,.12) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+      animation: glow 6s ease-in-out infinite;
+    }
+    .bg-glow2 {
+      position: fixed; bottom: -200px; right: -200px;
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(124,58,237,.08) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+      animation: glow 8s ease-in-out infinite reverse;
+    }
+    .bg-grid {
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(var(--br) 1px, transparent 1px),
+        linear-gradient(90deg, var(--br) 1px, transparent 1px);
+      background-size: 60px 60px;
+      opacity: .3; pointer-events: none; z-index: 0;
+    }
+
+    /* ── Layout ── */
+    .wrap {
+      max-width: 900px; margin: 0 auto;
+      padding: 32px 20px 100px;
+      position: relative; z-index: 1;
+    }
+
+    /* ── API Key setup screen ── */
+    #setup-screen {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh;
+    }
+    .setup-card {
+      background: var(--cb); border: 1px solid var(--br);
+      border-radius: 20px; padding: 48px 40px;
+      max-width: 480px; width: 100%; text-align: center;
+    }
+    .setup-logo { font-size: 72px; font-weight: 900; font-style: italic; line-height: .85; letter-spacing: -4px; margin-bottom: 24px; }
+    .setup-logo span { color: var(--p); }
+    .setup-sub { font-family: var(--mono); font-size: 10px; letter-spacing: 4px; color: var(--muted); margin-bottom: 32px; }
+    .setup-label { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: #555; text-align: left; margin-bottom: 8px; }
+    .setup-input {
+      width: 100%; background: #0a0a0f; border: 1px solid var(--br);
+      color: var(--txt); font-family: var(--mono); font-size: 13px;
+      padding: 14px 16px; border-radius: 10px; outline: none;
+      margin-bottom: 8px; transition: border-color .2s;
+    }
+    .setup-input:focus { border-color: var(--p); }
+    .setup-hint { font-family: var(--mono); font-size: 10px; color: #333; text-align: left; margin-bottom: 24px; line-height: 1.6; }
+    .setup-hint a { color: #555; }
+    .setup-btn {
+      width: 100%; background: var(--p); border: none; color: #fff;
+      font-family: var(--display); font-weight: 800; font-size: 14px;
+      padding: 16px; border-radius: 10px; cursor: pointer;
+      letter-spacing: 1px; transition: opacity .2s;
+    }
+    .setup-btn:hover { opacity: .85; }
+    .setup-err { color: #f87171; font-family: var(--mono); font-size: 11px; margin-top: 12px; }
+    .setup-skip { color: #333; font-family: var(--mono); font-size: 10px; margin-top: 16px; cursor: pointer; text-decoration: underline; }
+
+    /* ── Main app (hidden until key ready) ── */
+    #app { display: none; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; top: 20px; right: 20px; z-index: 999;
+      padding: 10px 18px; border-radius: 8px; font-family: var(--mono);
+      font-size: 12px; letter-spacing: 1px; pointer-events: none;
+      opacity: 0; transition: opacity .3s;
+    }
+    #toast.ok  { background: #0d2010; border: 1px solid #1a4020; color: #4ade80; }
+    #toast.err { background: #1a0808; border: 1px solid #3a1010; color: #f87171; }
+    #toast.show { opacity: 1; }
+
+    /* ── Header ── */
+    .header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      flex-wrap: wrap; gap: 24px; margin-bottom: 40px;
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--cb); border: 1px solid var(--br);
+      color: #555; font-size: 9px; letter-spacing: 3px;
+      padding: 5px 12px; font-family: var(--mono); margin-bottom: 14px; border-radius: 4px;
+    }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: #4ade80;
+      display: inline-block; animation: pulse 2s ease infinite;
+    }
+    .site-title { font-size: clamp(48px,10vw,80px); font-weight: 900; line-height: .85; letter-spacing: -4px; font-style: italic; margin-bottom: 8px; }
+    .site-title .w { color: #fff; display: block; }
+    .site-title .p { color: var(--p); display: block; }
+    .tagline { font-size: 9px; color: #2a2a30; letter-spacing: 4px; font-family: var(--mono); }
+
+    .stats-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .stat-card {
+      background: var(--cb); border: 1px solid var(--br);
+      border-radius: 12px; padding: 16px 20px; min-width: 110px; text-align: center;
+    }
+    .stat-num { font-size: 40px; font-weight: 900; color: #fff; line-height: 1; letter-spacing: -2px; }
+    .stat-label { font-size: 8px; letter-spacing: 3px; color: #333; margin-top: 4px; font-family: var(--mono); }
+    .stat-bar { height: 3px; background: #1a1a20; border-radius: 99px; margin-top: 10px; overflow: hidden; }
+    .stat-bar-fill { height: 100%; background: linear-gradient(90deg, var(--p), var(--p2)); border-radius: 99px; transition: width .6s ease; }
+    .stat-goal { font-size: 10px; color: #333; margin-top: 8px; font-family: var(--mono); }
+    .stat-goal .green { color: #4ade80; }
+    .stat-goal .purple { color: #a78bfa; }
+
+    /* ── Key chip ── */
+    .key-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--cb); border: 1px solid var(--br);
+      border-radius: 99px; padding: 6px 14px;
+      font-family: var(--mono); font-size: 10px; color: #555;
+      cursor: pointer; margin-bottom: 20px; transition: border-color .2s;
+    }
+    .key-chip:hover { border-color: var(--p); color: var(--txt); }
+
+    /* ── Tabs ── */
+    .tab-bar {
+      display: flex; gap: 4; border-bottom: 1px solid var(--br);
+      margin-bottom: 32px;
+    }
+    .tab-btn {
+      background: none; border: none; color: #444;
+      padding: 10px 20px 14px; cursor: pointer;
+      font-family: var(--display); font-size: 13px; font-weight: 700;
+      position: relative; transition: color .2s;
+    }
+    .tab-btn.active { color: #fff; }
+    .tab-underline {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--p), var(--p2));
+      border-radius: 2px 2px 0 0;
+    }
+
+    /* ── Section label ── */
+    .sec-label { font-size: 9px; letter-spacing: 4px; color: #2a2a30; margin-bottom: 14px; font-family: var(--mono); }
+
+    /* ── Platform row ── */
+    .plat-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .plat-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 14px 20px; border-radius: 10px; border: 1px solid var(--br);
+      background: var(--cb); cursor: pointer; font-family: var(--display);
+      min-width: 110px; transition: all .2s; position: relative;
+      color: #555; font-weight: 700; font-size: 12px;
+    }
+    .plat-btn .plat-icon { font-size: 18px; }
+    .plat-live {
+      position: absolute; top: 6px; right: 6px;
+      font-size: 7px; letter-spacing: 2px; color: #000; font-weight: 900;
+      padding: 2px 5px; border-radius: 3px; font-family: var(--mono);
+    }
+
+    /* ── Live bar ── */
+    .live-bar {
+      display: flex; align-items: center; gap: 8px;
+      border: 1px solid; border-radius: 8px; padding: 8px 14px;
+      margin-bottom: 8px;
+    }
+    .live-bar-dot { width: 7px; height: 7px; border-radius: 50%; animation: pulse 1.5s ease infinite; flex-shrink: 0; }
+    .live-bar-time { font-size: 10px; color: #333; font-family: var(--mono); margin-left: auto; }
+
+    /* ── Category grid ── */
+    .cat-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px; margin-bottom: 24px;
+    }
+    .cat-btn {
+      background: var(--cb); border: 1px solid var(--br); border-radius: 10px;
+      padding: 16px 12px; cursor: pointer; text-align: center;
+      font-family: var(--display); display: flex; flex-direction: column;
+      align-items: center; gap: 8px; transition: all .2s; position: relative; overflow: hidden;
+    }
+    .cat-dot { width: 6px; height: 6px; border-radius: 50%; background: #1f1f1f; transition: background .2s; }
+    .cat-emoji { font-size: 28px; }
+    .cat-label { font-size: 11px; font-weight: 700; color: #999; transition: color .2s; line-height: 1.2; }
+    .cat-spinner {
+      position: absolute; bottom: 6px; right: 6px;
+      width: 8px; height: 8px; border: 1.5px solid transparent;
+      border-top-color: var(--p); border-radius: 50%; animation: spin .6s linear infinite;
+    }
+
+    /* ── AI pill ── */
+    .ai-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #0a1a0f; border: 1px solid #1a3a20; border-radius: 99px;
+      padding: 8px 16px; font-size: 12px; color: #4ade80; margin-bottom: 20px;
+    }
+    .ai-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; animation: pulse 2s ease infinite; flex-shrink: 0; }
+
+    /* ── Load box ── */
+    .load-box {
+      display: flex; align-items: center; gap: 20px;
+      background: var(--cb); border: 1px solid var(--br);
+      border-radius: 12px; padding: 24px 28px; margin-bottom: 20px;
+    }
+    .load-ring {
+      width: 32px; height: 32px; flex-shrink: 0;
+      border: 3px solid var(--br); border-top-color: var(--p);
+      border-radius: 50%; animation: spin .75s linear infinite;
+    }
+    .load-title { color: #fff; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .load-sub { color: #444; font-size: 12px; font-style: italic; font-family: var(--mono); }
+
+    /* ── Error box ── */
+    .err-box {
+      background: #110a0a; border: 1px solid #2a1010;
+      border-radius: 10px; padding: 14px 18px;
+      color: #f87171; font-size: 13px; margin-bottom: 16px;
+      display: flex; gap: 8px; align-items: flex-start;
+      font-family: var(--mono);
+    }
+
+    /* ── Queue bar ── */
+    .queue-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px; flex-wrap: wrap; gap: 8px;
+    }
+    .queue-count { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .ghost-btn {
+      background: none; border: 1px solid var(--br); color: #555;
+      padding: 6px 14px; border-radius: 7px; cursor: pointer;
+      font-size: 12px; font-family: var(--mono); transition: all .2s;
+    }
+    .ghost-btn:hover { border-color: #333; color: var(--txt); }
+
+    /* ── Cards grid ── */
+    .cards-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    /* ── Video card ── */
+    .vcard {
+      background: var(--cb); border: 1px solid var(--br);
+      border-radius: 14px; padding: 18px;
+      display: flex; flex-direction: column; gap: 10px;
+      animation: fadeUp .3s ease both;
+    }
+    .vcard-top { display: flex; justify-content: space-between; align-items: center; }
+    .plat-badge {
+      font-size: 9px; letter-spacing: 1.5px; font-family: var(--mono);
+      text-transform: uppercase; border: 1px solid; border-radius: 4px; padding: 3px 7px;
+    }
+    .views-lbl { font-size: 10px; color: #333; font-family: var(--mono); }
+    .heat-row { display: flex; gap: 2px; }
+    .recency-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 9px; letter-spacing: 1.5px; font-family: var(--mono);
+      border: 1px solid; border-radius: 99px; padding: 3px 8px; align-self: flex-start;
+    }
+    .recency-dot { width: 5px; height: 5px; border-radius: 50%; animation: pulse 2s ease infinite; flex-shrink: 0; }
+    .vcard-title { font-size: 15px; color: #fff; font-weight: 700; line-height: 1.4; }
+    .vcard-creator { font-size: 11px; color: #333; font-style: italic; font-family: var(--mono); }
+    .cat-tag {
+      display: inline-block; font-size: 9px; letter-spacing: 2px; font-family: var(--mono);
+      border: 1px solid; border-radius: 99px; padding: 3px 10px; text-transform: uppercase; align-self: flex-start;
+    }
+    .why-box { background: #0a0a0f; border-radius: 8px; padding: 10px 12px; border-left: 2px solid var(--p); }
+    .why-label { font-size: 8px; letter-spacing: 3px; color: #333; font-family: var(--mono); display: block; margin-bottom: 4px; }
+    .why-text { font-size: 12px; color: #777; line-height: 1.6; font-family: var(--mono); }
+    .expand-box { background: #0a0a0f; border-radius: 8px; padding: 10px 12px; border-left: 2px solid #333; animation: fadeIn .2s ease; }
+    .search-q { font-size: 11px; color: #555; font-style: italic; margin-top: 4px; font-family: var(--mono); }
+    .vcard-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+    .find-btn {
+      font-size: 11px; text-decoration: none; padding: 5px 12px;
+      border: 1px solid; border-radius: 6px; transition: opacity .2s; font-family: var(--mono);
+    }
+    .find-btn:hover { opacity: .75; }
+    .expand-btn {
+      font-size: 11px; color: #444; background: none;
+      border: 1px solid var(--br); padding: 5px 10px; border-radius: 6px;
+      cursor: pointer; font-family: var(--mono);
+    }
+    .skip-btn {
+      background: none; border: 1px solid var(--br); color: #444;
+      padding: 5px 12px; border-radius: 6px; cursor: pointer;
+      font-size: 12px; font-family: var(--mono);
+    }
+    .save-btn {
+      background: var(--p); border: none; color: #fff;
+      padding: 5px 16px; border-radius: 6px; cursor: pointer;
+      font-size: 12px; font-family: var(--display); font-weight: 700;
+    }
+    .remove-btn {
+      background: none; border: 1px solid #2a0010; color: #f87171;
+      padding: 5px 12px; border-radius: 6px; cursor: pointer;
+      font-size: 12px; font-family: var(--mono);
+    }
+
+    /* ── Saved bar ── */
+    .saved-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
+    }
+    .select-el {
+      background: var(--cb); border: 1px solid var(--br); color: #888;
+      padding: 7px 12px; border-radius: 7px; font-size: 12px;
+      font-family: var(--mono); cursor: pointer; outline: none;
+    }
+    .select-el option { background: #111; color: #eee; }
+    .saved-count { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .copy-btn {
+      background: var(--cb); border: 1px solid var(--br); color: #888;
+      padding: 6px 14px; border-radius: 7px; cursor: pointer;
+      font-size: 12px; font-family: var(--mono); transition: all .2s;
+    }
+    .copy-btn:hover { border-color: #333; color: var(--txt); }
+
+    /* ── Empty state ── */
+    .empty { text-align: center; padding: 80px 20px; }
+    .empty-emoji { font-size: 48px; margin-bottom: 16px; }
+    .empty-title { font-size: 16px; color: #444; font-weight: 700; margin-bottom: 8px; }
+    .empty-sub { font-size: 12px; color: #252530; max-width: 300px; margin: 0 auto; line-height: 1.6; font-family: var(--mono); }
+
+    /* ── Animations ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes glow { 0%, 100% { opacity: .4; } 50% { opacity: .7; } }
+
+    /* ── Mobile ── */
+    @media (max-width: 600px) {
+      .header { flex-direction: column; }
+      .plat-btn { min-width: 90px; padding: 12px 14px; }
+      .stats-row { gap: 8px; }
+      .stat-card { min-width: 90px; padding: 12px 14px; }
+      .stat-num { font-size: 32px; }
+      .cards-grid { grid-template-columns: 1fr; }
+      .cat-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-glow1"></div>
+<div class="bg-glow2"></div>
+<div class="bg-grid"></div>
+
+<div id="toast"></div>
+
+<!-- ── SETUP SCREEN ── -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-logo">REACT<br><span>RADAR</span></div>
+    <div class="setup-sub">AI-POWERED · REAL-TIME TRENDS</div>
+    <div class="setup-label">YOUR GEMINI API KEY</div>
+    <input
+      id="api-key-input"
+      class="setup-input"
+      type="password"
+      placeholder="AIza..."
+      autocomplete="off"
+    />
+    <div class="setup-hint">
+      Free key → <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a><br>
+      Your key is stored only in this browser session. Never shared.
+    </div>
+    <button class="setup-btn" onclick="startApp()">START SCOUTING →</button>
+    <div id="setup-err" class="setup-err"></div>
+    <div class="setup-skip" onclick="startWithoutKey()">Continue without key (limited)</div>
+  </div>
+</div>
+
+<!-- ── MAIN APP ── -->
+<div id="app">
+  <div class="wrap">
+
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <div class="live-badge"><span class="live-dot"></span>LIVE SCOUT · AMELIA</div>
+        <h1 class="site-title">
+          <span class="w">REACT</span>
+          <span class="p">RADAR</span>
+        </h1>
+        <p class="tagline">AI-POWERED · REAL-TIME TRENDS · WEEKLY GOALS</p>
+        <div class="key-chip" onclick="resetKey()" title="Change API key">
+          🔑 <span id="key-label">key active</span> · tap to change
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-num" id="stat-week">0</div>
+          <div class="stat-label">THIS WEEK</div>
+          <div class="stat-bar"><div class="stat-bar-fill" id="stat-bar" style="width:0%"></div></div>
+          <div class="stat-goal" id="stat-week-goal">50 to go</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="stat-total">0</div>
+          <div class="stat-label">TOTAL SAVED</div>
+          <div style="height:4px"></div>
+          <div class="stat-goal" id="stat-adapt">5 until AI adapts</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="stat-queue">0</div>
+          <div class="stat-label">IN QUEUE</div>
+          <div style="height:4px"></div>
+          <div class="stat-goal">ready to review</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tab-find" onclick="switchTab('find')">
+        🔍 Find Videos<div class="tab-underline"></div>
+      </button>
+      <button class="tab-btn" id="tab-saved" onclick="switchTab('saved')">
+        ✅ Saved (<span id="saved-count-tab">0</span>)
+      </button>
+    </div>
+
+    <!-- ── FIND TAB ── -->
+    <div id="panel-find">
+      <p class="sec-label">PICK A PLATFORM</p>
+      <div class="plat-row" id="plat-row"></div>
+
+      <div class="live-bar" id="live-bar">
+        <span class="live-bar-dot" id="live-dot"></span>
+        <span id="live-text" style="font-size:11px;font-family:var(--mono);letter-spacing:2px;"></span>
+        <span class="live-bar-time" id="live-time"></span>
+      </div>
+
+      <p class="sec-label" style="margin-top:24px">PICK A VIBE</p>
+      <div class="cat-grid" id="cat-grid"></div>
+
+      <div id="ai-pill" class="ai-pill" style="display:none">
+        <span class="ai-dot"></span>
+        AI has learned from <strong id="ai-pill-count">0</strong> approved videos — results now match Amelia's taste
+      </div>
+
+      <div id="load-box" class="load-box" style="display:none">
+        <div class="load-ring"></div>
+        <div>
+          <div class="load-title" id="load-title">Scouting real-time trends…</div>
+          <div class="load-sub">Using Gemini + Google Search grounding</div>
+        </div>
+      </div>
+
+      <div id="err-box" class="err-box" style="display:none">
+        <span>⚠️</span><span id="err-text"></span>
+      </div>
+
+      <div id="queue-section" style="display:none">
+        <div class="queue-bar">
+          <span class="queue-count" id="queue-count-lbl">0 trending videos to review</span>
+          <button class="ghost-btn" onclick="clearQueue()">Clear Queue</button>
+        </div>
+        <div class="cards-grid" id="queue-grid"></div>
+      </div>
+    </div>
+
+    <!-- ── SAVED TAB ── -->
+    <div id="panel-saved" style="display:none">
+      <div class="saved-bar">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select class="select-el" id="filter-sel" onchange="renderSaved()">
+            <option value="all">All categories</option>
+          </select>
+          <select class="select-el" id="sort-sel" onchange="renderSaved()">
+            <option value="newest">Newest first</option>
+            <option value="heat">Hottest first</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="saved-count" id="saved-count-lbl"></span>
+          <button class="copy-btn" id="copy-btn" onclick="copyAll()">📋 Copy All</button>
+        </div>
+      </div>
+      <div class="cards-grid" id="saved-grid"></div>
+      <div id="saved-empty" class="empty" style="display:none">
+        <div class="empty-emoji">🗂️</div>
+        <p class="empty-title">No saved videos yet</p>
+        <p class="empty-sub">Go to Find Videos and hit ✓ Save on anything that looks good</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════
+const WEEK_GOAL = 50;
+
+const CATEGORIES = [
+  { id:"gaming",    label:"Gaming",      emoji:"🎮", desc:"viral gaming moments, fails, rage clips, highlights", color:"#7c3aed" },
+  { id:"funny",     label:"Comedy",      emoji:"😂", desc:"funniest viral videos, skits, pranks blowing up now", color:"#ea580c" },
+  { id:"drama",     label:"Drama & Tea", emoji:"👀", desc:"viral drama, beef, controversies people are talking about", color:"#db2777" },
+  { id:"challenge", label:"Challenges",  emoji:"💃", desc:"viral challenges trending right now", color:"#0891b2" },
+  { id:"wtf",       label:"WTF Moments", emoji:"🤯", desc:"unbelievable, shocking, jaw-dropping viral moments", color:"#dc2626" },
+  { id:"wholesome", label:"Wholesome",   emoji:"🥹", desc:"heartwarming viral content, surprise reactions, feel-good", color:"#16a34a" },
+  { id:"trending",  label:"All Trending",emoji:"🔥", desc:"hottest viral content right now", color:"#ff2060" },
+];
+
+const PLATFORMS = {
+  TikTok: {
+    color:"#ff0050", icon:"♪",
+    searchBase:"https://www.tiktok.com/search?q=",
+    trendingKeywords:"trending viral fyp tiktok",
+    desc:"TikTok",
+  },
+  Instagram: {
+    color:"#e1306c", icon:"◉",
+    searchBase:"https://www.instagram.com/explore/search/keyword/?q=",
+    trendingKeywords:"trending reels instagram viral",
+    desc:"Instagram Reels",
+  },
+  "YouTube Shorts": {
+    color:"#ff0000", icon:"▶",
+    searchBase:"https://www.youtube.com/results?search_query=",
+    searchSuffix:"&sp=EgIYAQ%253D%253D",
+    trendingKeywords:"trending shorts viral youtube",
+    desc:"YouTube Shorts",
+  },
+};
+
+// ═══════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════
+let geminiKey = "";
+let approved = [];
+let queue = [];
+let activePlatform = "TikTok";
+let activeCategory = null;
+let isLoading = false;
+let currentTab = "find";
+
+// ═══════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════
+function startApp() {
+  const key = document.getElementById("api-key-input").value.trim();
+  if (!key.startsWith("AIza")) {
+    document.getElementById("setup-err").textContent = "That doesn't look like a valid Gemini API key. It should start with AIza...";
+    return;
+  }
+  geminiKey = key;
+  launchApp();
+}
+
+function startWithoutKey() {
+  geminiKey = "";
+  launchApp();
+}
+
+function launchApp() {
+  document.getElementById("setup-screen").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  loadSaved();
+  buildPlatformRow();
+  buildCatGrid();
+  updateLiveBar();
+  setInterval(updateLiveClock, 60000);
+  updateStats();
+  renderFilterOptions();
+}
+
+function resetKey() {
+  document.getElementById("setup-screen").style.display = "flex";
+  document.getElementById("app").style.display = "none";
+  document.getElementById("api-key-input").value = geminiKey;
+}
+
+// ═══════════════════════════════════════
+//  STORAGE (sessionStorage — works in Cloudflare)
+// ═══════════════════════════════════════
+function loadSaved() {
+  try {
+    const raw = sessionStorage.getItem("amelia-radar-v3");
+    if (raw) {
+      const data = JSON.parse(raw);
+      approved = data.videos || [];
+      updateStats();
+    }
+  } catch(e) {}
+}
+
+function persistApproved() {
+  try {
+    sessionStorage.setItem("amelia-radar-v3", JSON.stringify({ videos: approved }));
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════
+//  BUILD UI
+// ═══════════════════════════════════════
+function buildPlatformRow() {
+  const row = document.getElementById("plat-row");
+  row.innerHTML = "";
+  Object.entries(PLATFORMS).forEach(([name, conf]) => {
+    const btn = document.createElement("button");
+    btn.className = "plat-btn";
+    btn.id = `plat-${name.replace(/\s+/g,"-")}`;
+    btn.innerHTML = `<span class="plat-icon">${conf.icon}</span><span>${name}</span>`;
+    btn.onclick = () => selectPlatform(name);
+    row.appendChild(btn);
+  });
+  selectPlatform("TikTok");
+}
+
+function selectPlatform(name) {
+  activePlatform = name;
+  queue = [];
+  activeCategory = null;
+  document.querySelectorAll(".plat-btn").forEach(btn => {
+    const n = btn.id.replace("plat-","").replace(/-/g," ");
+    const conf = PLATFORMS[n] || PLATFORMS[Object.keys(PLATFORMS).find(k => k.replace(/\s+/g,"-") === n.replace(/\s+/g,"-"))];
+    // reset styles
+    btn.style.borderColor = "var(--br)";
+    btn.style.background = "var(--cb)";
+    btn.style.color = "#555";
+    // remove live tag
+    const existing = btn.querySelector(".plat-live");
+    if (existing) existing.remove();
+  });
+  const active = document.getElementById(`plat-${name.replace(/\s+/g,"-")}`);
+  if (active) {
+    const conf = PLATFORMS[name];
+    active.style.borderColor = conf.color;
+    active.style.background = `${conf.color}18`;
+    active.style.color = conf.color;
+    const tag = document.createElement("span");
+    tag.className = "plat-live";
+    tag.style.background = conf.color;
+    tag.textContent = "LIVE";
+    active.appendChild(tag);
+  }
+  updateLiveBar();
+  updateStats();
+  renderQueue();
+}
+
+function buildCatGrid() {
+  const grid = document.getElementById("cat-grid");
+  grid.innerHTML = "";
+  CATEGORIES.forEach(cat => {
+    const btn = document.createElement("button");
+    btn.className = "cat-btn";
+    btn.id = `cat-${cat.id}`;
+    btn.innerHTML = `
+      <div class="cat-dot" id="catdot-${cat.id}"></div>
+      <span class="cat-emoji">${cat.emoji}</span>
+      <span class="cat-label" id="catlbl-${cat.id}">${cat.label}</span>
+    `;
+    btn.onclick = () => fetchBatch(cat);
+    grid.appendChild(btn);
+  });
+}
+
+function updateLiveBar() {
+  const conf = PLATFORMS[activePlatform];
+  const bar = document.getElementById("live-bar");
+  bar.style.borderColor = `${conf.color}33`;
+  document.getElementById("live-dot").style.background = conf.color;
+  document.getElementById("live-text").style.color = conf.color;
+  document.getElementById("live-text").textContent = `SCANNING ${activePlatform.toUpperCase()} FOR REAL-TIME TRENDS`;
+  updateLiveClock();
+}
+
+function updateLiveClock() {
+  const el = document.getElementById("live-time");
+  if (el) el.textContent = new Date().toLocaleTimeString();
+}
+
+// ═══════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById("panel-find").style.display = tab === "find" ? "" : "none";
+  document.getElementById("panel-saved").style.display = tab === "saved" ? "" : "none";
+  document.getElementById("tab-find").classList.toggle("active", tab === "find");
+  document.getElementById("tab-saved").classList.toggle("active", tab === "saved");
+  // move underline
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    const u = btn.querySelector(".tab-underline");
+    if (u) u.remove();
+  });
+  const active = document.getElementById(`tab-${tab}`);
+  const u = document.createElement("div");
+  u.className = "tab-underline";
+  active.appendChild(u);
+  if (tab === "saved") renderSaved();
+}
+
+// ═══════════════════════════════════════
+//  STATS
+// ═══════════════════════════════════════
+function updateStats() {
+  const oneWeekAgo = Date.now() - 7*24*60*60*1000;
+  const weekCount = approved.filter(v => v.savedAt > oneWeekAgo).length;
+  const total = approved.length;
+  const qCount = queue.length;
+
+  document.getElementById("stat-week").textContent = weekCount;
+  document.getElementById("stat-total").textContent = total;
+  document.getElementById("stat-queue").textContent = qCount;
+  document.getElementById("saved-count-tab").textContent = total;
+
+  const pct = Math.min((weekCount / WEEK_GOAL) * 100, 100);
+  document.getElementById("stat-bar").style.width = `${pct}%`;
+
+  const weekGoal = document.getElementById("stat-week-goal");
+  if (weekCount >= WEEK_GOAL) {
+    weekGoal.innerHTML = `<span class="green">✦ GOAL SMASHED</span>`;
+  } else {
+    weekGoal.textContent = `${WEEK_GOAL - weekCount} to go`;
+  }
+
+  const adaptEl = document.getElementById("stat-adapt");
+  if (total >= 5) {
+    adaptEl.innerHTML = `<span class="purple">🧠 AI adapted</span>`;
+  } else {
+    adaptEl.textContent = `${5 - total} until AI adapts`;
+  }
+
+  const pill = document.getElementById("ai-pill");
+  if (total >= 5) {
+    pill.style.display = "inline-flex";
+    document.getElementById("ai-pill-count").textContent = total;
+  } else {
+    pill.style.display = "none";
+  }
+}
+
+// ═══════════════════════════════════════
+//  GEMINI API CALL
+// ═══════════════════════════════════════
+async function fetchBatch(cat) {
+  if (isLoading) return;
+  if (!geminiKey) {
+    showToast("Add a Gemini API key first — tap 🔑 at the top", "err");
+    return;
+  }
+
+  isLoading = true;
+  activeCategory = cat.id;
+
+  // Highlight active cat
+  CATEGORIES.forEach(c => {
+    const btn = document.getElementById(`cat-${c.id}`);
+    const dot = document.getElementById(`catdot-${c.id}`);
+    const lbl = document.getElementById(`catlbl-${c.id}`);
+    if (!btn) return;
+    btn.style.borderColor = c.id === cat.id ? c.color : "var(--br)";
+    btn.style.background = c.id === cat.id ? `${c.color}15` : "var(--cb)";
+    btn.style.transform = c.id === cat.id ? "translateY(-2px)" : "";
+    if (dot) dot.style.background = c.id === cat.id ? c.color : "#1f1f1f";
+    if (lbl) lbl.style.color = c.id === cat.id ? c.color : "#999";
+    // spinner
+    const spinner = btn.querySelector(".cat-spinner");
+    if (c.id === cat.id) {
+      if (!spinner) {
+        const sp = document.createElement("div"); sp.className = "cat-spinner"; btn.appendChild(sp);
+      }
+    } else if (spinner) spinner.remove();
+  });
+
+  document.getElementById("load-box").style.display = "flex";
+  document.getElementById("load-title").textContent = `Scouting real-time trends on ${activePlatform}…`;
+  document.getElementById("err-box").style.display = "none";
+
+  const platform = PLATFORMS[activePlatform];
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("en-US", { weekday:"long", year:"numeric", month:"long", day:"numeric" });
+
+  const tasteHint = approved.length >= 5
+    ? `\n\nAmelia has previously saved these videos — find NEW content with similar energy:\n${approved.slice(-10).map(v => `"${v.title}" [${v.platform}]`).join("; ")}`
+    : "";
+
+  const prompt = `You are a viral content research assistant. Today is ${dateStr}. Search the internet for what is currently trending on ${platform.desc}.
+
+Search for content matching: "${platform.trendingKeywords} ${cat.desc}"
+Also search: "${cat.desc} viral ${activePlatform} ${now.getFullYear()}"
+
+After searching, report exactly what you found. List up to 10 trending videos or creators from your search results. Only include content that actually appeared in your search results — do not fabricate.
+${tasteHint}
+
+Format your entire response as a raw JSON array. Each object must have:
+- title (string) — title or description from search results
+- platform (string) — must be exactly "${activePlatform}"
+- creator (string or null) — creator handle if found in results
+- url (string) — best available link; if no direct video URL found, use "${platform.searchBase}${encodeURIComponent(cat.desc + " " + activePlatform)}"
+- why_react (string) — one punchy sentence on why a reaction creator would love this
+- search_query (string) — search string to find this on ${activePlatform}
+- heat (integer 1-5) — based on how viral it appears in results
+- category (string) — short label like "${cat.label}"
+- views_estimate (string) — view count if visible in results, otherwise "Unknown"
+- recency (string) — when it was posted/went viral e.g. "trending this week", "posted recently"
+
+Start with [ and end with ]. Output ONLY the JSON array. No markdown, no backticks, no preamble, no explanation.`;
+
+  try {
+    // Gemini 1.5 Flash with Google Search grounding
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 4096,
+          }
+        })
+      }
+    );
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      const msg = data.error?.message || `HTTP ${res.status}`;
+      showError(`Gemini API error: ${msg}`);
+      return;
+    }
+
+    // Extract text from response
+    let text = "";
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    for (const p of parts) {
+      if (p.text) text += p.text;
+    }
+
+    const videos = extractVideos(text);
+    if (videos && videos.length > 0) {
+      const enriched = videos.map((v, i) => ({
+        ...v,
+        platform: activePlatform,
+        id: `${Date.now()}-${i}`,
+        categoryId: cat.id,
+        fetchedAt: Date.now(),
+      }));
+      queue = [...enriched, ...queue];
+      updateStats();
+      renderQueue();
+      showToast(`Found ${enriched.length} trending videos! 🔥`);
+      document.getElementById("queue-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      showError(`Couldn't parse results. Raw: ${text.slice(0, 300)}`);
+    }
+
+  } catch(e) {
+    showError(`Request failed: ${e.message}`);
+  } finally {
+    isLoading = false;
+    document.getElementById("load-box").style.display = "none";
+    // Remove spinners
+    document.querySelectorAll(".cat-spinner").forEach(s => s.remove());
+  }
+}
+
+function extractVideos(text) {
+  const clean = text.replace(/```json|```/g, "").trim();
+  const s = clean.indexOf("[");
+  const e = clean.lastIndexOf("]");
+  if (s === -1 || e === -1) return null;
+  try { return JSON.parse(clean.slice(s, e+1)); } catch { return null; }
+}
+
+// ═══════════════════════════════════════
+//  QUEUE RENDER
+// ═══════════════════════════════════════
+function renderQueue() {
+  updateStats();
+  const section = document.getElementById("queue-section");
+  const grid = document.getElementById("queue-grid");
+
+  if (queue.length === 0) {
+    section.style.display = "none";
+    return;
+  }
+  section.style.display = "";
+  document.getElementById("queue-count-lbl").textContent = `${queue.length} trending videos to review`;
+  grid.innerHTML = "";
+  queue.forEach(v => {
+    grid.appendChild(makeCard(v, false));
+  });
+}
+
+function clearQueue() {
+  queue = [];
+  renderQueue();
+}
+
+// ═══════════════════════════════════════
+//  SAVED RENDER
+// ═══════════════════════════════════════
+function renderFilterOptions() {
+  const sel = document.getElementById("filter-sel");
+  sel.innerHTML = '<option value="all">All categories</option>';
+  CATEGORIES.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.id;
+    opt.textContent = `${c.emoji} ${c.label}`;
+    sel.appendChild(opt);
+  });
+}
+
+function renderSaved() {
+  const filter = document.getElementById("filter-sel")?.value || "all";
+  const sort = document.getElementById("sort-sel")?.value || "newest";
+
+  let list = [...approved]
+    .filter(v => filter === "all" || v.categoryId === filter)
+    .sort((a, b) => sort === "newest" ? b.savedAt - a.savedAt : (b.heat||3) - (a.heat||3));
+
+  const grid = document.getElementById("saved-grid");
+  const empty = document.getElementById("saved-empty");
+  const oneWeekAgo = Date.now() - 7*24*60*60*1000;
+  const weekCount = approved.filter(v => v.savedAt > oneWeekAgo).length;
+
+  document.getElementById("saved-count-lbl").textContent = `${weekCount} this week · ${approved.length} total`;
+
+  if (list.length === 0) {
+    grid.innerHTML = "";
+    empty.style.display = "";
+    return;
+  }
+  empty.style.display = "none";
+  grid.innerHTML = "";
+  list.forEach(v => {
+    grid.appendChild(makeCard(v, true));
+  });
+}
+
+// ═══════════════════════════════════════
+//  CARD FACTORY
+// ═══════════════════════════════════════
+function makeCard(video, saved) {
+  const platConf = PLATFORMS[video.platform] || { color:"#888", icon:"●", searchBase:"https://www.google.com/search?q=", desc:video.platform };
+  const catConf = CATEGORIES.find(c => c.id === video.categoryId) || { color:"#ff2060", emoji:"🔥", label:video.category };
+  const q = encodeURIComponent(video.search_query || video.title);
+  const searchUrl = `${platConf.searchBase}${q}${platConf.searchSuffix || ""}`;
+  const url = video.url || searchUrl;
+  const platColor = platConf.color;
+  const catColor = catConf.color;
+
+  const recencyStr = video.recency || "";
+  const isVeryFresh = /hour|just|morning|today/i.test(recencyStr);
+  const recencyColor = isVeryFresh ? "#4ade80" : "#a78bfa";
+
+  const card = document.createElement("div");
+  card.className = "vcard";
+
+  card.innerHTML = `
+    <div class="vcard-top">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <span class="plat-badge" style="color:${platColor};border-color:${platColor}33">
+          ${platConf.icon} ${video.platform}
+        </span>
+        ${video.views_estimate && video.views_estimate !== "Unknown"
+          ? `<span class="views-lbl">${video.views_estimate} views</span>` : ""}
+      </div>
+      <div class="heat-row">
+        ${Array.from({length:5}).map((_,i) =>
+          `<span style="color:${i < (video.heat||3) ? "#ff2060" : "#1f1f1f"};font-size:10px">■</span>`
+        ).join("")}
+      </div>
+    </div>
+
+    ${video.recency ? `
+    <div class="recency-badge" style="color:${recencyColor};border-color:${recencyColor}33;background:${recencyColor}0d">
+      <span class="recency-dot" style="background:${recencyColor}"></span>
+      ${video.recency}
+    </div>` : ""}
+
+    <p class="vcard-title">${escHtml(video.title)}</p>
+    ${video.creator ? `<p class="vcard-creator">@${escHtml(video.creator)}</p>` : ""}
+
+    <span class="cat-tag" style="color:${catColor};border-color:${catColor}33">
+      ${catConf.emoji} ${escHtml(video.category || video.categoryId)}
+    </span>
+
+    <div class="why-box">
+      <span class="why-label">WHY REACT?</span>
+      <p class="why-text">${escHtml(video.why_react || "")}</p>
+    </div>
+
+    <div class="expand-box" id="expand-${video.id}" style="display:none">
+      <span class="why-label">SEARCH QUERY</span>
+      <p class="search-q">"${escHtml(video.search_query || "")}"</p>
+      ${saved && video.savedAt ? `
+        <span class="why-label" style="margin-top:8px;display:block">SAVED</span>
+        <p class="search-q">${new Date(video.savedAt).toLocaleString()}</p>
+      ` : ""}
+    </div>
+
+    <div class="vcard-actions">
+      <div style="display:flex;gap:6px">
+        <a href="${url}" target="_blank" rel="noopener noreferrer"
+          class="find-btn"
+          style="color:${platColor};border-color:${platColor}44">
+          ${video.url && !video.url.includes("search") ? "▶ Watch" : `🔎 Find on ${video.platform}`}
+        </a>
+        <button class="expand-btn" onclick="toggleExpand('${video.id}',this)">More</button>
+      </div>
+      ${saved
+        ? `<button class="remove-btn" onclick="removeApproved('${video.id}')">Remove</button>`
+        : `<div style="display:flex;gap:6px">
+            <button class="skip-btn" onclick="skipVideo('${video.id}')">Skip</button>
+            <button class="save-btn" onclick="approveVideo('${video.id}')">✓ Save</button>
+           </div>`
+      }
+    </div>
+  `;
+
+  return card;
+}
+
+function toggleExpand(id, btn) {
+  const box = document.getElementById(`expand-${id}`);
+  if (!box) return;
+  const open = box.style.display !== "none";
+  box.style.display = open ? "none" : "";
+  btn.textContent = open ? "More" : "Less";
+}
+
+function escHtml(s) {
+  if (!s) return "";
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ═══════════════════════════════════════
+//  APPROVE / SKIP / REMOVE
+// ═══════════════════════════════════════
+function approveVideo(id) {
+  const v = queue.find(x => x.id === id);
+  if (!v) return;
+  approved = [...approved, { ...v, savedAt: Date.now() }];
+  queue = queue.filter(x => x.id !== id);
+  persistApproved();
+  updateStats();
+  renderQueue();
+  if (currentTab === "saved") renderSaved();
+  showToast("Saved! ✓");
+}
+
+function skipVideo(id) {
+  queue = queue.filter(x => x.id !== id);
+  updateStats();
+  renderQueue();
+}
+
+function removeApproved(id) {
+  approved = approved.filter(x => x.id !== id);
+  persistApproved();
+  updateStats();
+  renderSaved();
+  showToast("Removed", "err");
+}
+
+// ═══════════════════════════════════════
+//  COPY ALL
+// ═══════════════════════════════════════
+function copyAll() {
+  const lines = approved.map((v, i) =>
+    `${i+1}. ${v.title}\n   Platform: ${v.platform}${v.creator ? `\n   Creator: @${v.creator}` : ""}${v.recency ? `\n   When: ${v.recency}` : ""}\n   Search: ${v.search_query}\n   Why: ${v.why_react}`
+  ).join("\n\n");
+  navigator.clipboard.writeText(lines).then(() => {
+    const btn = document.getElementById("copy-btn");
+    btn.textContent = "✓ Copied!";
+    setTimeout(() => { btn.textContent = "📋 Copy All"; }, 2000);
+    showToast("Copied to clipboard! 📋");
+  });
+}
+
+// ═══════════════════════════════════════
+//  TOAST / ERROR
+// ═══════════════════════════════════════
+let toastTimer;
+function showToast(msg, type = "ok") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = `${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ""; }, 2500);
+}
+
+function showError(msg) {
+  const box = document.getElementById("err-box");
+  document.getElementById("err-text").textContent = msg;
+  box.style.display = "flex";
+}
+</script>
+</body>
+</html>
